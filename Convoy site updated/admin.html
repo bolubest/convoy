@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin – Bookings</title>
+<meta name="claude:search" content="Staff dashboard for a car rental business. After signing in, staff review booking requests, confirm them, mark deposits paid, cancel bookings, block dates and edit cars, prices and photos. Simple light and dark design with cards and filter chips.">
+<style>
+:root{--bg:#F6F5F1;--fg:#10201B;--muted:#58655f;--card:#fff;--line:#dcdad2;--green:#0B2A22;--brass:#C9A24B;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1512;--fg:#eeece4;--muted:#9aa8a1;--card:#15211c;--line:#27362f;color-scheme:dark}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:26px;margin:0}h2{font-size:20px;margin:28px 0 10px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--brass);color:#10201B;font-weight:700;cursor:pointer}
+.btn.o{background:transparent;border:1.5px solid var(--line);color:var(--fg)}
+.btn.sm{min-height:38px;padding:0 12px;font-size:14px}
+.btn.red{background:transparent;border:1.5px solid #c0392b;color:#c0392b}
+input,select{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card)}
+label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.stats div{background:var(--green);color:#F2EFE6;border-radius:14px;padding:14px}
+.stats b{display:block;font-size:30px;color:var(--brass);line-height:1}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.chip{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
+.chip[aria-pressed=true]{background:var(--green);color:#F2EFE6;border-color:var(--green)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tag{display:inline-block;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700;background:var(--line)}
+.tag.pending{background:#f3d98b;color:#4a3a05}.tag.confirmed{background:#bfe3cf;color:#0a3d27}.tag.deposit_paid{background:#9fd3b6;color:#0a3d27}.tag.cancelled{background:#f1c4bd;color:#6a1a10}
+.muted{color:var(--muted);font-size:14px}.err{color:#c0392b;min-height:22px;font-size:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#login{position:fixed;inset:0;z-index:10;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:max(16px,6vh) 16px 16px;
+background:linear-gradient(rgba(11,42,34,.55),rgba(11,42,34,.8)),url(media/hero-3.jpg) center 75%/cover no-repeat #0B2A22}
+#login[hidden]{display:none}
+#login .lbox{width:100%;max-width:380px;background:color-mix(in srgb,var(--card) 92%,transparent);border:1px solid rgba(201,162,75,.45);border-radius:18px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);font:inherit;color:inherit}
+input[type=checkbox]{width:20px;min-height:20px}input[type=file]{min-height:0;border:0;padding:6px 0;background:transparent}
+.ckb{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:600}
+</style>
+</head>
+<body>
+<div id="login"><div class="lbox">
+  <h1>Admin login</h1>
+  <p class="muted">Staff only.</p>
+  <label for="em">Email</label><input id="em" type="email" autocomplete="username">
+  <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
+  <p class="err" id="lerr" role="alert"></p>
+  <button class="btn" id="li" type="button" style="width:100%">Sign in</button>
+</div></div>
+
+<div id="app" hidden>
+<div class="wrap">
+  <div class="top"><h1>Admin</h1><button class="btn o sm" id="so" type="button">Sign out</button></div>
+  <div class="chips" id="tabs" style="margin-top:12px"><button class="chip" type="button" data-v="b" aria-pressed="true">Bookings</button><button class="chip" type="button" data-v="c" aria-pressed="false">Cars and prices</button></div>
+  <div id="v-b">
+  <div class="stats"><div><b id="s1">0</b>Pending</div><div><b id="s2">0</b>Confirmed</div><div><b id="s3">0</b>Pickups today</div></div>
+  <div class="chips" id="chips"></div>
+  <p class="err" id="aerr" role="alert"></p>
+  <div id="list"></div>
+
+  <h2>Block dates</h2>
+  <div class="card">
+    <p class="muted" style="margin-top:0">Use this for maintenance, private use or days you are closed. Blocked dates stop customers booking.</p>
+    <label for="bc">Car</label><select id="bc"></select>
+    <div class="two"><div><label for="bf">From</label><input id="bf" type="date"></div><div><label for="bt">To</label><input id="bt" type="date"></div></div>
+    <label for="br">Reason (optional)</label><input id="br">
+    <div class="row"><button class="btn" id="bb" type="button">Block these dates</button></div>
+  </div>
+  <div id="blocks"></div>
+  </div>
+  <div id="v-c" hidden>
+    <div class="top" style="margin-top:8px"><h2 style="margin:0">Cars and prices</h2><button class="btn sm" id="ca-new" type="button">Add a car</button></div>
+    <p class="muted">Changes show on the website straight away. Turn a car off to hide it without deleting it.</p>
+    <p class="err" id="cerr" role="alert"></p>
+    <div id="car-list"></div>
+  </div>
+</div>
+</div>
+
+<script>
+/* ===== EDIT HERE: same values as the main website ===== */
+var SUPABASE_URL = "https://pnxwtviraigccuackkof.supabase.co";   // e.g. https://abcdxyz.supabase.co
+var SUPABASE_KEY = "sb_publishable_34rWquoNVEKHPyKkKEZehg_VyBKTiko";   // the Publishable key (sb_publishable_...). NEVER the secret key.
+/* ====================================================== */
+var $ = function(i){return document.getElementById(i)};
+var esc = function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+var naira = function(n){return n==null?"":"₦"+Number(n).toLocaleString("en-NG")};
+var token = null, cars = {}, all = [], filter = "all";
+var STATUS = {pending:"Pending",confirmed:"Confirmed",deposit_paid:"Deposit paid",completed:"Completed",cancelled:"Cancelled"};
+var NEXT = {pending:[["confirmed","Confirm"]],confirmed:[["deposit_paid","Mark deposit paid"]],deposit_paid:[["completed","Mark completed"]],completed:[],cancelled:[["pending","Reopen"]]};
+
+function api(path, opts){
+  opts = opts || {};
+  var h = {apikey:SUPABASE_KEY,"Content-Type":"application/json"};
+  if(token) h.Authorization = "Bearer " + token;
+  if(opts.prefer) h.Prefer = opts.prefer;
+  return fetch(SUPABASE_URL + path, {method:opts.method||"GET",headers:h,body:opts.body?JSON.stringify(opts.body):undefined}).then(function(r){
+    if(r.status===401){out();throw {message:"Session expired. Sign in again."}}
+    if(r.status===204) return null;
+    return r.text().then(function(t){var j=t?JSON.parse(t):null;if(!r.ok)throw j||{message:"Request failed"};return j});
+  });
+}
+function wa(phone){var d=String(phone).replace(/\D/g,"");if(d.charAt(0)==="0")d="234"+d.slice(1);return "https://wa.me/"+d}
+
+$("li").onclick = function(){
+  $("lerr").textContent = "";
+  if(!SUPABASE_URL||!SUPABASE_KEY){$("lerr").textContent="Add your Supabase URL and key at the top of this file.";return}
+  fetch(SUPABASE_URL+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({email:$("em").value.trim(),password:$("pw").value})})
+    .then(function(r){return r.json().then(function(j){if(!r.ok)throw j;return j})})
+    .then(function(j){token=j.access_token;try{sessionStorage.setItem("tk",token)}catch(e){}start()})
+    .catch(function(){$("lerr").textContent="Wrong email or password."});
+};
+function out(){token=null;try{sessionStorage.removeItem("tk")}catch(e){}$("app").hidden=true;$("login").hidden=false}
+$("so").onclick = out;
+
+function start(){
+  $("login").hidden = true; $("app").hidden = false;
+  api("/rest/v1/cars?select=id,name&order=name").then(function(rows){
+    cars = {}; rows.forEach(function(c){cars[c.id]=c.name});
+    $("bc").innerHTML = '<option value="">All cars</option>' + rows.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>'}).join("");
+    return load();
+  }).catch(function(e){$("aerr").textContent=e.message||"Could not load. Is this account added as an admin?"});
+}
+function load(){
+  return Promise.all([
+    api("/rest/v1/bookings?select=*,booking_cars(car_id)&order=created_at.desc&limit=300"),
+    api("/rest/v1/blocked_dates?select=*&order=from_date")
+  ]).then(function(r){all=r[0];drawList();drawBlocks(r[1])});
+}
+function drawList(){
+  var today = new Date().toISOString().slice(0,10);
+  $("s1").textContent = all.filter(function(b){return b.status==="pending"}).length;
+  $("s2").textContent = all.filter(function(b){return b.status==="confirmed"||b.status==="deposit_paid"}).length;
+  $("s3").textContent = all.filter(function(b){return b.pickup_date===today&&b.status!=="cancelled"}).length;
+  $("chips").innerHTML = ["all"].concat(Object.keys(STATUS)).map(function(k){return '<button class="chip" type="button" data-f="'+k+'" aria-pressed="'+(k===filter)+'">'+(k==="all"?"All":STATUS[k])+'</button>'}).join("");
+  var rows = all.filter(function(b){return filter==="all"||b.status===filter});
+  $("list").innerHTML = rows.length ? rows.map(function(b){
+    var names = (b.booking_cars||[]).map(function(x){return cars[x.car_id]||x.car_id}).join(", ");
+    return '<div class="card"><div class="top"><b>'+esc(b.customer_name)+'</b><span class="tag '+b.status+'">'+STATUS[b.status]+'</span></div>'+
+      '<div class="muted">'+esc(b.ref)+' · '+esc(b.pickup_date)+' to '+esc(b.return_date)+'</div>'+
+      '<div style="margin-top:6px">'+esc(names)+'</div>'+
+      '<div class="muted">'+esc(b.occasion||"")+(b.pickup_area?" · "+esc(b.pickup_area):"")+(b.with_driver?" · With driver":" · Self-drive")+(b.estimate?" · "+naira(b.estimate):"")+'</div>'+
+      (b.addons?'<div class="muted">Add-ons: '+esc(b.addons)+'</div>':'')+(b.paid_amount?'<div><b>Paid online: '+naira(b.paid_amount)+'</b></div>':'')+(b.notes?'<div class="muted" style="color:#c0392b">'+esc(b.notes)+'</div>':'')+(b.schedule?'<div class="muted">Schedule: '+esc(b.schedule)+'</div>':'')+
+      '<div class="row"><a class="btn o sm" style="display:inline-flex;align-items:center;text-decoration:none" href="'+wa(b.phone)+'" target="_blank" rel="noopener">WhatsApp '+esc(b.phone)+'</a>'+
+      NEXT[b.status].map(function(n){return '<button class="btn sm" type="button" data-id="'+b.id+'" data-s="'+n[0]+'">'+n[1]+'</button>'}).join("")+
+      (b.status!=="cancelled"&&b.status!=="completed"?'<button class="btn red sm" type="button" data-id="'+b.id+'" data-s="cancelled">Cancel</button>':'')+'</div></div>';
+  }).join("") : '<p class="muted">No bookings here yet.</p>';
+}
+$("chips").addEventListener("click",function(e){var b=e.target.closest("[data-f]");if(b){filter=b.dataset.f;drawList()}});
+$("list").addEventListener("click",function(e){
+  var b=e.target.closest("[data-s]");if(!b)return;
+  $("aerr").textContent="";
+  api("/rest/v1/bookings?id=eq."+b.dataset.id,{method:"PATCH",prefer:"return=minimal",body:{status:b.dataset.s}})
+    .then(load).catch(function(er){$("aerr").textContent=(er.message||"Could not update").replace(/^OVERLAP:\s*/,"Cannot confirm: ")});
+});
+function drawBlocks(rows){
+  $("blocks").innerHTML = rows.length ? rows.map(function(d){
+    return '<div class="card top"><div><b>'+(d.car_id?esc(cars[d.car_id]||d.car_id):"All cars")+'</b><div class="muted">'+esc(d.from_date)+' to '+esc(d.to_date)+(d.reason?" · "+esc(d.reason):"")+'</div></div><button class="btn red sm" type="button" data-del="'+d.id+'">Remove</button></div>';
+  }).join("") : '<p class="muted">No blocked dates.</p>';
+}
+$("bb").onclick = function(){
+  $("aerr").textContent = "";
+  if(!$("bf").value||!$("bt").value||$("bt").value<$("bf").value){$("aerr").textContent="Choose valid from and to dates.";return}
+  api("/rest/v1/blocked_dates",{method:"POST",prefer:"return=minimal",body:{car_id:$("bc").value||null,from_date:$("bf").value,to_date:$("bt").value,reason:$("br").value.trim()||null}})
+    .then(function(){$("bf").value=$("bt").value=$("br").value="";return load()}).catch(function(e){$("aerr").textContent=e.message||"Could not block dates"});
+};
+$("blocks").addEventListener("click",function(e){
+  var b=e.target.closest("[data-del]");if(!b)return;
+  api("/rest/v1/blocked_dates?id=eq."+b.dataset.del,{method:"DELETE"}).then(load).catch(function(er){$("aerr").textContent=er.message||"Could not remove"});
+});
+/* ---- cars and prices ---- */
+var tab="b",editing=null,carRows=[];
+$("tabs").addEventListener("click",function(e){var b=e.target.closest("[data-v]");if(!b)return;tab=b.dataset.v;$("v-b").hidden=tab!=="b";$("v-c").hidden=tab!=="c";document.querySelectorAll("#tabs .chip").forEach(function(c){c.setAttribute("aria-pressed",c.dataset.v===tab)})});
+function slug(t){return t.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"car"}
+function lines(v){return (v||"").split("\n").map(function(x){return x.trim()}).filter(Boolean)}
+function loadCars(){
+  return api("/rest/v1/cars?select=*&order=sort_order,name").then(function(rows){
+    carRows=rows;cars={};rows.forEach(function(c){cars[c.id]=c.name});
+    $("bc").innerHTML='<option value="">All cars</option>'+rows.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>'}).join("");
+    drawCars();
+  });
+}
+function start(){
+  $("login").hidden=true;$("app").hidden=false;
+  loadCars().then(load).catch(function(e){$("aerr").textContent=e.message||"Could not load. Is this account added as an admin?"});
+}
+function formHtml(c){
+  c=c||{};
+  return '<div class="card"><b>'+(c.id?"Edit "+esc(c.name):"New car")+'</b>'+
+  '<label for="cf-name">Name</label><input id="cf-name" value="'+esc(c.name)+'">'+
+  '<div class="two"><div><label for="cf-cat">Category</label><input id="cf-cat" value="'+esc(c.category)+'" placeholder="SUVs, Luxury or Buses"></div><div><label for="cf-seats">Seats</label><input id="cf-seats" type="number" min="1" value="'+esc(c.seats)+'"></div></div>'+
+  '<div class="two"><div><label for="cf-price">Price per day (₦)</label><input id="cf-price" type="number" min="0" value="'+esc(c.price_per_day)+'"></div><div><label for="cf-sort">Order on site</label><input id="cf-sort" type="number" value="'+esc(c.sort_order||0)+'"></div></div>'+
+  '<label for="cf-tag">Badge (optional)</label><input id="cf-tag" value="'+esc(c.tag)+'" placeholder="Most booked">'+
+  '<label for="cf-best">Best for (optional)</label><input id="cf-best" value="'+esc(c.best)+'" placeholder="Bridal parties and VIP arrivals">'+
+  '<label for="cf-specs">Features (one per line)</label><textarea id="cf-specs" rows="4">'+esc((c.specs||[]).join("\n"))+'</textarea>'+
+  '<label for="cf-imgs">Photos (one link per line, first is the main photo)</label><textarea id="cf-imgs" rows="3">'+esc((c.images||[]).join("\n"))+'</textarea>'+
+  '<label for="cf-up">Upload photos</label><input id="cf-up" type="file" accept="image/*" multiple>'+
+  '<label for="cf-vid">Video link (optional)</label><input id="cf-vid" value="'+esc(c.video)+'">'+
+  '<label for="cf-upv">Upload a video</label><input id="cf-upv" type="file" accept="video/*">'+
+  '<label class="ckb"><input type="checkbox" id="cf-act"'+(c.active===false?"":" checked")+'> Show on website</label>'+
+  '<p class="muted" id="cf-st" aria-live="polite"></p><div class="row"><button class="btn" id="cf-save" type="button">Save car</button><button class="btn o" id="cf-cancel" type="button">Cancel</button></div></div>';
+}
+function drawCars(){
+  $("car-list").innerHTML=(editing==="new"?formHtml():"")+carRows.map(function(c){
+    if(editing===c.id)return formHtml(c);
+    var n=(c.images||[]).length;
+    return '<div class="card top"><div><b>'+esc(c.name)+'</b> <span class="tag '+(c.active?"confirmed":"cancelled")+'">'+(c.active?"On site":"Hidden")+'</span><div class="muted">'+esc(c.category||"")+' · '+esc(c.seats)+' seats · '+naira(c.price_per_day)+' per day · '+n+' photo'+(n===1?"":"s")+(c.video?" · video":"")+'</div></div><button class="btn o sm" type="button" data-e="'+esc(c.id)+'">Edit</button></div>';
+  }).join("");
+}
+function upload(file){
+  var ext=(file.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,""),path=Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
+  return fetch(SUPABASE_URL+"/storage/v1/object/car-media/"+path,{method:"POST",headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+token,"Content-Type":file.type||"application/octet-stream"},body:file})
+    .then(function(r){if(r.ok)return SUPABASE_URL+"/storage/v1/object/public/car-media/"+path;return r.json().then(function(j){throw j})});
+}
+function uploadInto(inputId,areaId,single){
+  var files=Array.prototype.slice.call($(inputId).files),i=0;
+  (function next(){
+    if(i>=files.length){$("cf-st").textContent="Uploaded. Press Save car to keep the changes.";return}
+    $("cf-st").textContent="Uploading "+(i+1)+" of "+files.length+"...";
+    upload(files[i]).then(function(u){var a=$(areaId);a.value=single?u:(a.value.trim()?a.value.trim()+"\n":"")+u;i++;next()})
+      .catch(function(e){$("cf-st").textContent="Upload failed: "+((e&&(e.message||e.error))||"check the storage setup")})
+  })();
+}
+function saveCar(){
+  var n=$("cf-name").value.trim(),pv=$("cf-price").value;
+  $("cerr").textContent="";
+  if(!n||pv===""||Number(pv)<0){$("cerr").textContent="Enter a name and a price.";return}
+  var body={name:n,category:$("cf-cat").value.trim()||null,seats:Number($("cf-seats").value)||null,price_per_day:Math.round(Number(pv)),tag:$("cf-tag").value.trim()||null,best:$("cf-best").value.trim()||null,specs:lines($("cf-specs").value),images:lines($("cf-imgs").value),video:$("cf-vid").value.trim()||null,sort_order:Number($("cf-sort").value)||0,active:$("cf-act").checked};
+  var req;
+  if(editing==="new"){var id=slug(n);if(carRows.some(function(c){return c.id===id}))id+="-"+Math.random().toString(36).slice(2,5);body.id=id;req=api("/rest/v1/cars",{method:"POST",prefer:"return=minimal",body:body})}
+  else req=api("/rest/v1/cars?id=eq."+encodeURIComponent(editing),{method:"PATCH",prefer:"return=minimal",body:body});
+  req.then(function(){editing=null;return loadCars()}).catch(function(e){$("cerr").textContent=e.message||"Could not save the car"});
+}
+$("v-c").addEventListener("click",function(e){
+  var ed=e.target.closest("[data-e]");
+  if(ed){editing=ed.dataset.e;drawCars();return}
+  if(e.target.id==="ca-new"){editing="new";drawCars();return}
+  if(e.target.id==="cf-cancel"){editing=null;$("cerr").textContent="";drawCars();return}
+  if(e.target.id==="cf-save")saveCar();
+});
+$("v-c").addEventListener("change",function(e){
+  if(e.target.id==="cf-up")uploadInto("cf-up","cf-imgs",false);
+  if(e.target.id==="cf-upv")uploadInto("cf-upv","cf-vid",true);
+});
+try{var t=sessionStorage.getItem("tk");if(t&&SUPABASE_URL){token=t;start()}}catch(e){}
+</script>
+</body>
+</html>
